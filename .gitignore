@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Keep locally downloaded runtime packages and Pi reports out of Git.
+/Downloads/
+/pi5-report*.txt
