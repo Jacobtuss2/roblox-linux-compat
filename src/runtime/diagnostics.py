@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from compat_report import collect_report, format_report
+try:
+    from .compat_report import collect_report, format_report
+except ImportError:
+    from compat_report import collect_report, format_report
 
 
 class RuntimeDiagnostics:
