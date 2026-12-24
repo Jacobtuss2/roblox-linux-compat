@@ -44,14 +44,24 @@ python3 src/runtime/compat_report.py --output "$HOME/roblox-pi-compat-report.txt
 
 The report checks CPU architecture and features, Linux version, memory, Vulkan tooling, and whether relevant utilities are present. It labels Wine and Sober accurately instead of treating their presence as proof that Roblox Player can run.
 
+## Verify the Android archive before flashing
+
+The project includes a checksum verifier for the currently documented Android 17 release:
+
+~~~bash
+bash src/scripts/verify_android_image.sh /path/to/AOSP17-20261208-KonstaKANG-rpi5.zip
+~~~
+
+It checks the archive's ZIP structure and the SHA-256 published on the upstream release page. It does not extract the archive, write to a disk, or flash media. See [the hardware test protocol](docs/hardware-test.md) before preparing any boot device.
+
 ## Repository layout
 
 - install/ — optional diagnostic-tool installation
-- src/runtime/ — read-only host report and retired Wine runner guard
-- src/scripts/ — safe entry points for diagnostics and legacy-command warnings
+- src/runtime/ — read-only host report, retired Wine runner guard, and image verifier
+- src/scripts/ — safe entry points for diagnostics, image verification, and legacy-command warnings
 - src/input/ — early input-mapping experiments
-- docs/ — platform status, setup, and troubleshooting
-- tests/ — offline tests for platform assessment
+- docs/ — platform status, setup, troubleshooting, and hardware test protocol
+- tests/ — offline tests for platform assessment and image verification
 
 ## Development checks
 
@@ -63,10 +73,11 @@ bash -n install/*.sh src/scripts/*.sh
 
 ## Roadmap
 
-1. **Platform reality check** — prevent unsupported Wine instructions and report the actual host capabilities. (This milestone.)
-2. **Android boot-media evaluation** — prepare a reversible test on separate USB/NVMe or a spare SD card; do not automate disk writing.
-3. **Roblox validation** — check installation, sign-in, graphics, input, temperature, stability, and performance on the Android build. No success is assumed in advance.
-4. **Launcher work** — only build a user-facing launcher once a working and maintainable runtime has been demonstrated.
+1. **Platform reality check** — prevent unsupported Wine instructions and report the actual host capabilities. (Completed.)
+2. **Android archive verification** — verify the selected upstream release before any write to spare media. (Implemented; test on the Pi.)
+3. **Android boot-media evaluation** — prepare a reversible test on separate USB/NVMe or a spare SD card; do not automate disk writing.
+4. **Roblox validation** — check installation, sign-in, graphics, input, temperature, stability, and performance on the Android build. No success is assumed in advance.
+5. **Launcher work** — only build a user-facing launcher once a working and maintainable runtime has been demonstrated.
 
 ## References
 
@@ -74,5 +85,6 @@ bash -n install/*.sh src/scripts/*.sh
 - [Sober system requirements](https://vinegarhq.org/Sober/Installation.html)
 - [Sober FAQ: ARM64 support](https://vinegarhq.org/Sober/FAQ/)
 - [KonstaKANG Android 17 for Raspberry Pi 5](https://konstakang.com/devices/rpi5/AOSP17/)
+- [Roblox Android Remote Attestation](https://en.help.roblox.com/hc/en-us/articles/49648939984916-Android-Remote-Attestation)
 
 This project is unofficial, is not affiliated with or endorsed by Roblox, and cannot guarantee continued compatibility with Roblox services.
