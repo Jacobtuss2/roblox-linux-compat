@@ -1,76 +1,82 @@
-# Setup and first checks
+# Raspberry Pi 5 setup — native ARM64 Cordial
 
-## 1. Run the read-only report
+This setup keeps Raspberry Pi OS running directly on the Pi 5. It does not install a second Android operating system, Waydroid, Wine, or CPU translation.
+
+## 1. Run the read-only preflight
 
 From the repository root:
 
-~~~bash
+```bash
 python3 src/runtime/compat_report.py
-~~~
+```
 
-This runs without sudo and does not install software or modify the machine. To save a copy, explicitly choose an output path:
+It checks the device model, architecture, OS, kernel page size, memory, display session, Vulkan availability, and whether Cordial is already installed. It does not run Roblox or change the machine.
 
-~~~bash
-python3 src/runtime/compat_report.py --output "$HOME/roblox-pi-compat-report.txt"
-~~~
+Cordial's primary Linux display backend is Wayland. X11 is supported but rougher. The report prints the active session so you can see which one the Pi is using.
 
-The optional diagnostic dependencies are Python 3 and, for Vulkan details, vulkan-tools.
+## 2. Download the native ARM64 package
 
-## 2. Understand the current runtime limits
+From the repository root:
 
-Do not use the legacy Wine installation flow for Roblox Player. Roblox's Hyperion anti-cheat is incompatible with Wine for Player. Installing DXVK, VKD3D, Winetricks components, or CPU translation does not make that supported.
+```bash
+python3 src/runtime/download_cordial.py
+```
 
-Sober is not a current ARM64 option. Its published requirements specify x86-64, and the maintainers state that ARM support stopped being developed in September 2026.
+The downloader:
+- queries Cordial's latest stable GitHub release;
+- selects only its ARM64 Debian `.deb`;
+- downloads it into `Downloads/Cordial/` inside this repository;
+- verifies the file against the SHA-256 digest published in GitHub's release-asset metadata;
+- never installs the package unless you separately choose to do so.
 
-## 3. Download and verify the Android candidate
+It checks that the host and Debian package architecture are ARM64. Do not use the x86-64 package or AppImage on the Pi.
 
-KonstaKANG publishes an unofficial Android 17 AOSP image for Raspberry Pi 5:
+For stronger release verification, Cordial also publishes a signed `SHA256SUMS` and Sigstore cosign bundle on each release. Follow the current [Cordial download-verification instructions](https://github.com/luohoa97/cordial/blob/main/docs/install.md#check-what-you-downloaded) if you want to verify the release workflow signature before installation.
 
-https://konstakang.com/devices/rpi5/AOSP17/
+## 3. Review and install
 
-The currently documented release is dated 8 December 2026:
+Confirm the downloaded file is in `Downloads/Cordial/`. Then install the local package through APT so Debian resolves dependencies:
 
-- File: `AOSP17-20261208-KonstaKANG-rpi5.zip`
-- Published SHA-256: `8f309be7cd7c6ad54f1dd2c2d09133ea508f8636bf611a1ae5f7e17584552a1c`
-- Hardware acceleration listed upstream: V3D, OpenGL, and Vulkan
-- USB and NVMe boot are documented upstream
-- Minimum device: Raspberry Pi 5 with at least 2 GB RAM
+```bash
+sudo apt install ./Downloads/Cordial/cordial_*_arm64.deb
+```
 
-Download only from the upstream release page. Verify the archive from the repository root before writing it to any media:
+This is an explicit system installation. The project downloader never invokes APT by itself.
 
-~~~bash
-bash src/scripts/verify_android_image.sh /path/to/AOSP17-20261208-KonstaKANG-rpi5.zip
-~~~
+**Account warning:** Cordial is unofficial and says that using a third-party client carries some risk of a Roblox account ban. Test with a secondary account first. The project cannot guarantee account safety.
 
-The verifier checks that the file is a valid ZIP and that its SHA-256 matches the published digest. It does not extract or flash anything. If verification fails, stop and download a fresh copy.
+## 4. Start Cordial and obtain Roblox
 
-The upstream image contains components licensed under CC BY-NC-SA 4.0, so this build is for non-commercial use only. The upstream page also lists SELinux in permissive mode and userdata encryption as unsupported. Treat it as an experimental test OS.
+Launch Cordial from the desktop application menu, or from the repository root:
 
-## 4. Prepare separate boot media
+```bash
+bash src/scripts/start_roblox.sh
+```
 
-The Android build is a separate operating system, not an app inside Debian. Follow the official Raspberry Pi instructions linked from the upstream image page.
+On first run, use Cordial's **Download Roblox** action. Cordial fetches the official Android build and verifies Roblox's signing certificate before keeping it. It does not ship Roblox's proprietary client in its own package.
 
-**Do not write the image to your current Raspberry Pi OS card, your Seagate drive, or any existing project/backup partition.** Use only spare, backed-up media whose model and capacity you have positively identified.
+Do not download modified clients or use instructions that claim to bypass Roblox's anti-cheat or integrity checks.
 
-The upstream page documents USB/NVMe boot by changing the Android image's own `/boot/config.txt` to use the matching `android-usb` or `android-nvme` overlay. Be careful not to edit the Raspberry Pi OS boot partition by mistake. The project deliberately does not automate block-device writes.
+## 5. Run Cordial diagnostics
 
-See [the hardware test protocol](hardware-test.md) for the pre-flash safety checklist and observations to record.
+```bash
+cordial --doctor
+```
 
-## 5. Google apps and Roblox
+The project's read-only report is also available:
 
-The AOSP image does not include Google Apps by default. The upstream page documents a recovery-based GApps add-on process for Android 17, followed by a factory reset and Google Services Framework Android ID registration. Follow only the current instructions on the upstream page if you decide to add Google Apps; understand that this changes the Android test installation.
+```bash
+python3 src/runtime/compat_report.py --output "$PWD/pi5-report.txt"
+```
 
-The project has not verified that Roblox installs, signs in, or launches on this image. Roblox may use device-backed remote attestation and may reject unofficial Android builds or devices that cannot satisfy its security checks. Do not modify the Roblox client or attempt to bypass those checks. Use a secondary test account until the OS's security properties and app compatibility have been evaluated.
+## 6. Pi 5-specific caveats
 
-## 6. Validation checklist
+- Cordial's maintainers recommend the ARM64 `.deb` as the first package to try on ARM. Do not start with the AppImage: a Pi 5 report found the AppImage failed to create the expected display and WebView, while the `.deb` succeeded on the same Mesa V3D setup.
+- A Raspberry Pi 5 user reported signing in and playing a 3D experience using the `.deb`. This proves the route can work on at least one setup; it does not guarantee the same result on every Pi, kernel, monitor, or game.
+- Cordial's current ARM64 documentation flags an unresolved 16 KiB page-size memory-protection concern. The preflight report checks the page size and calls this out. Review the upstream notes before using the runtime.
+- Roblox may enforce additional device-integrity checks in individual experiences. A runtime that can launch the client may still be rejected by a particular game.
+- Measure temperature and throttling during an actual session. Do not assume a particular frame rate on Pi 5.
 
-Only after booting the separate Android medium:
+## 7. What this project will not do
 
-- Confirm Android finishes booting and hardware acceleration is active.
-- Confirm the Roblox app is offered for this device and installs from a trusted source.
-- Confirm sign-in and a normal game session work without modifying or bypassing anti-cheat.
-- Test keyboard, mouse, controller, audio, and network.
-- Record CPU temperature, throttling, frame rate, crashes, and memory pressure.
-- Repeat after a reboot to check reliability.
-
-Do not treat a successful boot of Android as proof that Roblox works.
+It will not overwrite boot media, switch the Pi to Android, install Waydroid, create a Wine prefix, download a Windows Roblox executable, patch Roblox, or bypass Hyperion. Cordial is the maintained runtime; this repository stays a small Pi-specific integration and test layer.
