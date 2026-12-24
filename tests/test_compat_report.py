@@ -35,27 +35,39 @@ class ParseTests(unittest.TestCase):
 
 
 class AssessmentTests(unittest.TestCase):
-    def test_pi5_arm64_does_not_recommend_wine_or_sober(self):
+    def test_pi5_arm64_selects_cordial(self):
         result = compat_report.assess_platform(
-            "arm64", {"asimd"}, "Raspberry Pi 5 Model B Rev 1.1"
+            "arm64", "Raspberry Pi 5 Model B Rev 1.1", page_size=16384
         )
-        self.assertEqual(result["wine_roblox_player"]["status"], "blocked_by_hyperion")
+        self.assertEqual(result["cordial"]["status"], "arm64_package_available")
         self.assertEqual(result["sober"]["status"], "unsupported_architecture")
-        self.assertEqual(result["android_pi5"]["status"], "candidate_not_tested")
-        self.assertEqual(result["overall"], "ANDROID_EXTERNAL_BOOT_CANDIDATE_NOT_TESTED")
+        self.assertEqual(result["overall"], "CORDIAL_ARM64_PI5_COMMUNITY_TESTED")
+        self.assertIn("16 KiB pages", result["page_size_warning"])
 
-    def test_x86_needs_sse41(self):
-        result = compat_report.assess_platform("x86_64", {"sse2"}, "Desktop PC")
-        self.assertEqual(result["sober"]["status"], "missing_sse4_1")
+    def test_cordial_installed_state(self):
+        result = compat_report.assess_platform(
+            "arm64", "Raspberry Pi 5 Model B Rev 1.1", cordial_installed=True
+        )
+        self.assertEqual(result["cordial"]["status"], "installed")
 
-    def test_x86_sse41_only_passes_cpu_minimum_not_full_runtime(self):
-        result = compat_report.assess_platform("x86_64", {"sse4_1"}, "Desktop PC")
-        self.assertEqual(result["sober"]["status"], "cpu_minimum_met_graphics_unverified")
-        self.assertEqual(result["android_pi5"]["status"], "not_assessed_for_this_device")
+    def test_arm64_unknown_board_does_not_claim_pi5_validation(self):
+        result = compat_report.assess_platform("arm64", "Unknown ARM Board")
+        self.assertEqual(result["cordial"]["status"], "arm64_package_available")
+        self.assertEqual(result["overall"], "CORDIAL_ARM64_HARDWARE_NOT_CONFIRMED")
+
+    def test_x86_64_is_not_mislabeled_as_arm(self):
+        result = compat_report.assess_platform("x86_64", "Desktop PC")
+        self.assertEqual(result["cordial"]["status"], "x86_64_package_available")
+        self.assertEqual(result["overall"], "CORDIAL_X86_64_PATH")
+
+    def test_unsupported_architecture_is_reported(self):
+        result = compat_report.assess_platform("riscv64", "Test board")
+        self.assertEqual(result["cordial"]["status"], "unsupported_architecture")
+        self.assertEqual(result["overall"], "NO_CORDIAL_PACKAGE_FOR_HOST_ARCHITECTURE")
 
     def test_wine_block_is_architecture_independent(self):
         for architecture in ("arm64", "x86_64", "unknown"):
-            result = compat_report.assess_platform(architecture, set(), "Test device")
+            result = compat_report.assess_platform(architecture, "Test device")
             self.assertEqual(result["wine_roblox_player"]["status"], "blocked_by_hyperion")
 
 
