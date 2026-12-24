@@ -34,13 +34,9 @@ From the repository root:
    python3 src/runtime/download_cordial.py
    ```
 
-   Downloads are stored under `Downloads/Cordial/` inside this repository. The command does not install anything.
+   Downloads are stored under `Downloads/Cordial/` inside this repository. The command does not install anything. It prints the exact APT command for the package version it downloaded.
 
-3. Review the downloaded package, then install it yourself:
-
-   ```bash
-   sudo apt install ./Downloads/Cordial/cordial_*_arm64.deb
-   ```
+3. Review the downloaded package, then copy and run the exact `sudo apt install ./Downloads/Cordial/...` command printed by the downloader. Avoid a wildcard if you have more than one release in that folder.
 
 4. Launch Cordial from the desktop menu, or:
 
@@ -53,6 +49,7 @@ From the repository root:
 ## Useful commands
 
 - Preflight: `python3 src/runtime/compat_report.py`
+- Download verified ARM64 package: `bash src/scripts/download_cordial.sh`
 - Save report: `python3 src/runtime/compat_report.py --output "$PWD/pi5-report.txt"`
 - Cordial's own diagnostics: `cordial --doctor`
 - Launch: `bash src/scripts/start_roblox.sh`
@@ -67,7 +64,7 @@ Cordial is the actual Linux launcher and runtime. This repository does not fork 
 - `src/runtime/` — read-only platform report and Cordial ARM64 package downloader
 - `src/scripts/` — launch and diagnostic entry points; legacy Wine scripts are disabled
 - `src/input/` — early input notes; Cordial handles the actual input pipeline
-- `docs/` — setup, caveats, and Pi 5 test protocol
+- `docs/` — setup, caveats, status, and Pi 5 test-log template
 - `tests/` — offline tests for platform assessment and release verification
 
 ## Development checks
