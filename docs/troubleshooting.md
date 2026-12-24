@@ -1,55 +1,92 @@
 # Troubleshooting
 
-## Wine starts, but Roblox Player does not
+## Start with diagnostics
 
-This is an expected platform limitation, not a missing DXVK setting. Roblox's Hyperion anti-cheat is incompatible with Wine for Roblox Player. Do not keep reinstalling Wine, DXVK, VKD3D, or Winetricks in an attempt to fix it.
+Run the read-only platform report:
 
-The legacy install/start scripts now stop with an explanation rather than launching the unsupported path.
+```bash
+python3 src/runtime/compat_report.py
+```
 
-## Sober says the architecture is unsupported
+Then run Cordial's own diagnostic command:
 
-Sober's current published Linux requirements specify x86-64. Its maintainers state that ARM support is no longer being developed as of September 2026. Raspberry Pi 5 is ARM64, so the standard Flathub build is not a Pi 5 solution.
+```bash
+cordial --doctor
+```
 
-## Android image verification fails
+The first report does not change the system. Cordial's doctor command is maintained by the Cordial project.
 
-Use the repository verifier:
+## Wrong package architecture
 
-~~~bash
-bash src/scripts/verify_android_image.sh /path/to/AOSP17-20261208-KonstaKANG-rpi5.zip
-~~~
+On Raspberry Pi OS 64-bit, the package architecture should be `arm64`:
 
-A checksum mismatch means the downloaded archive does not match the currently pinned upstream release. Do not flash or extract it. Delete the incomplete or mismatched download, download the file again from the official KonstaKANG page, and retry. If the upstream page publishes a newer release, the project verifier must be updated to that release's exact filename and digest before the new image is treated as verified.
+```bash
+uname -m
+dpkg --print-architecture
+```
 
-The verifier checks the ZIP and SHA-256 only. It does not flash media or prove that Android or Roblox will run.
+Expected: `aarch64` and `arm64`. Do not install an `amd64`, `x86_64`, or x86-64 AppImage build on the Pi.
 
-## Vulkan is missing or cannot be queried
+## Use the Debian package, not the AppImage
+
+Cordial's installation guide recommends starting with the `.deb` on ARM if the distribution can install it. A Raspberry Pi 5 test report found the ARM64 AppImage failed to create the display/WebView correctly, while the Debian package worked with Wayland and Mesa V3D and rendered a 3D game.
+
+Download again with:
+
+```bash
+python3 src/runtime/download_cordial.py
+```
+
+The downloader checks the GitHub release asset digest and stores the package under this repository's `Downloads/Cordial/` folder.
+
+## Session and display
+
+Cordial's primary backend is Wayland. The project supports X11 as a rougher alternative. Check:
+
+```bash
+printf 'Session: %s\nWayland display: %s\n' "$XDG_SESSION_TYPE" "$WAYLAND_DISPLAY"
+```
+
+If sign-in windows are blank or the UI fails to render, run `cordial --doctor` and include its output when reporting the issue upstream.
+
+## 16 KiB kernel pages
 
 Run:
 
-~~~bash
+```bash
+getconf PAGESIZE
+```
+
+If this returns `16384`, the Pi uses 16 KiB pages. Cordial's ARM64 documentation currently describes a loader path on 16 KiB kernels that leaves the Roblox engine's text mapping writable and executable. This is an upstream memory-protection concern, not a missing graphics package. Do not try random kernel or linker patches; check Cordial's current ARM64 documentation and issue tracker first.
+
+## Roblox account or integrity errors
+
+Cordial is unofficial and not supported by Roblox; Cordial itself warns of account-ban risk. Do not use an account you cannot afford to lose while testing.
+
+If an individual experience rejects the device because it cannot satisfy Roblox's device-integrity requirements, use a supported device. This project will not alter the client or bypass the check.
+
+## Vulkan probe
+
+```bash
 vulkaninfo --summary
-~~~
+```
 
-If the command is missing, the optional diagnostic package can be installed with:
+If this command is missing, install the optional diagnostic tool:
 
-~~~bash
+```bash
 sudo apt install vulkan-tools
-~~~
+```
 
-A failed Vulkan probe does not by itself prove the GPU is unsupported; it can also mean the driver, display session, or loader is not configured. The compatibility report preserves the probe output for diagnosis.
+A failed Vulkan probe does not by itself prove the V3D GPU is unsupported; it can also be a driver, loader, or display-session problem.
 
-## Investigating the Android route
+## Report a reproducible problem
 
-The Android 17 image for Raspberry Pi 5 is an unofficial, separate operating system. If Android boots but Roblox does not install or launch, record the exact Android build, Roblox app version, installation source, and error. Do not disable security checks or use anti-cheat bypasses.
+Attach:
+- the output of `python3 src/runtime/compat_report.py`;
+- the output of `cordial --doctor`;
+- the Cordial version;
+- the exact Roblox game/experience and error;
+- whether the session is Wayland or X11;
+- temperature and throttling state if the failure occurs during gameplay.
 
-The upstream image page lists SELinux in permissive mode and userdata encryption as unsupported. Treat it as a test OS and avoid putting sensitive data on it.
-
-Official project page: https://konstakang.com/devices/rpi5/AOSP17/
-
-## Create a report
-
-~~~bash
-python3 src/runtime/compat_report.py --output "$HOME/roblox-pi-compat-report.txt"
-~~~
-
-The report is read-only unless you explicitly provide an output path.
+Remove usernames, local paths containing personal information, and other private data before posting logs publicly.
