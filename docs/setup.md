@@ -35,11 +35,13 @@ For stronger release verification, Cordial also publishes a signed `SHA256SUMS` 
 
 ## 3. Review and install
 
-Confirm the downloaded file is in `Downloads/Cordial/`. Then install the local package through APT so Debian resolves dependencies:
+The downloader prints the exact APT command for the specific version it verified. Review the package in `Downloads/Cordial/`, then copy that command into the terminal. For example, for release 0.37.2:
 
 ```bash
-sudo apt install ./Downloads/Cordial/cordial_*_arm64.deb
+sudo apt install ./Downloads/Cordial/cordial_0.37.2-1_arm64.deb
 ```
+
+Use the exact filename shown by your downloader if a newer release is available. Avoid wildcards if multiple package versions are in the folder.
 
 This is an explicit system installation. The project downloader never invokes APT by itself.
 
