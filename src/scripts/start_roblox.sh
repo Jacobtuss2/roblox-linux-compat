@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-cat <<'EOF'
-Roblox Player cannot currently be launched through this repository's old
-Wine path. Roblox's Hyperion anti-cheat is incompatible with Wine.
+if ! command -v cordial >/dev/null 2>&1; then
+  echo "Cordial is not installed."
+  echo "Run the Pi compatibility report and download the ARM64 package:"
+  echo "  python3 src/runtime/compat_report.py"
+  echo "  python3 src/runtime/download_cordial.py"
+  echo "Then review and install the downloaded .deb using APT."
+  exit 127
+fi
 
-This script will not start Wine or attempt to bypass anti-cheat.
-See docs/setup.md for the current Raspberry Pi 5 investigation path.
-EOF
-
-exit 2
+exec cordial "$@"
