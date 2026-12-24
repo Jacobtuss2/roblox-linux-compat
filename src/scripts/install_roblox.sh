@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-cat <<'EOF'
-Roblox Player installation through Wine is not supported.
+if ! command -v cordial >/dev/null 2>&1; then
+  echo "Cordial is not installed. Follow docs/setup.md first."
+  exit 127
+fi
 
-Roblox's Hyperion anti-cheat is incompatible with Wine. This script will not
-run an installer or modify a Wine prefix.
+echo "Opening Cordial. Use its Download Roblox action to obtain the official client."
+echo "Cordial verifies the Roblox signing certificate before keeping the build."
+echo "This project does not download APKs, modify Roblox, or bypass integrity checks."
 
-See docs/setup.md for the current Raspberry Pi 5 investigation path.
-EOF
-
-exit 2
+exec cordial "$@"
