@@ -1,22 +1,20 @@
-import os
-import subprocess
+"""Compatibility-report wrapper retained for older project imports."""
+
 from pathlib import Path
+
+from compat_report import collect_report, format_report
 
 
 class RuntimeDiagnostics:
-    def __init__(self, prefix: Path | None = None):
-        self.prefix = prefix or Path.home() / ".roblox-linux-compat"
+    def __init__(self, prefix=None):
+        # Kept for backwards compatibility; the retired Wine prefix is not read.
+        self.prefix = Path(prefix) if prefix is not None else None
 
     def collect(self):
-        info = []
-        info.append("Wine prefix: " + str(self.prefix))
-        info.append("Wine version: " + subprocess.getoutput("wine --version"))
-        info.append("Vulkan info: " + subprocess.getoutput("vulkaninfo | head -20"))
-        info.append("Prefix listing: " + subprocess.getoutput(f"ls -R {self.prefix} | head -50"))
-        return "\n".join(info)
+        return format_report(collect_report())
 
-    def save(self, output_path: str = "/tmp/roblox-diagnostics.txt"):
-        report = self.collect()
-        with open(output_path, "w", encoding="utf-8") as fh:
-            fh.write(report)
-        return output_path
+    def save(self, output_path="/tmp/roblox-diagnostics.txt"):
+        destination = Path(output_path).expanduser()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(self.collect() + "\n", encoding="utf-8")
+        return str(destination)

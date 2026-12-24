@@ -1,41 +1,41 @@
 # Troubleshooting
 
-## Roblox does not start
+## Wine starts, but Roblox Player does not
 
-Check the following:
+This is an expected platform limitation, not a missing DXVK setting. Roblox's Hyperion anti-cheat is incompatible with Wine for Roblox Player. Do not keep reinstalling Wine, DXVK, VKD3D, or Winetricks in an attempt to fix it.
 
-- Wine prefix exists at `$HOME/.roblox-linux-compat`
-- Roblox launcher actually exists in the prefix
-- Required DLLs and fonts were installed with `winetricks`
-- Vulkan support is available on the Pi 5
+The legacy install/start scripts now stop with an explanation rather than launching the unsupported path.
 
-## Graphics issues
+## Sober says the architecture is unsupported
 
-Try checking the environment variables:
+Sober's current published Linux requirements specify x86-64. Its maintainers state that ARM support is no longer being developed as of September 2026. Raspberry Pi 5 is ARM64, so the standard Flathub build is not a Pi 5 solution.
 
-```bash
-export DXVK_ASYNC=1
-export VKD3D_CONFIG="dxr,dxr11"
-```
+## Vulkan is missing or cannot be queried
 
-If issues persist, verify that `vulkan-tools` and the Mesa Vulkan drivers are installed.
+Run:
 
-## Input issues
+~~~bash
+vulkaninfo --summary
+~~~
 
-Use the input mapping scripts under `src/input` to configure keyboard, mouse, and controller mappings.
+If the command is missing, the optional diagnostic package can be installed with:
 
-## Log collection
+~~~bash
+sudo apt install vulkan-tools
+~~~
 
-Use:
+A failed Vulkan probe does not by itself prove the GPU is unsupported; it can also mean the driver, display session, or loader is not configured. The compatibility report preserves the probe output for diagnosis.
 
-```bash
-./src/scripts/debug_roblox.sh
-```
+## Investigating the Android route
 
-This will dump runtime and launch diagnostics to the console and log file.
+The Android 17 image for Raspberry Pi 5 is an unofficial, separate operating system. If Android boots but Roblox does not install or launch, record the exact Android build, Roblox app version, installation source, and error. Do not disable security checks or use anti-cheat bypasses.
 
-## Common caveats
+Official project page: https://konstakang.com/devices/rpi5/AOSP17/
 
-- Some Roblox games may fail due to runtime incompatibility.
-- Performance may be limited on Raspberry Pi 5 hardware.
-- This project targets compatibility rather than official Linux support.
+## Create a report
+
+~~~bash
+python3 src/runtime/compat_report.py --output "$HOME/roblox-pi-compat-report.txt"
+~~~
+
+The report is read-only unless you explicitly provide an output path.

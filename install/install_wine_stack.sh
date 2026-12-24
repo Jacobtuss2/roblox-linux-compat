@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-set -e
-
-export WINEDLLOVERRIDES="winemenubuilder.exe=d"
-export WINEPREFIX="$HOME/.roblox-linux-compat"
-mkdir -p "$WINEPREFIX"
-
-wineboot --init
-winetricks corefonts vcrun2022 dxvk vkd3d
 
 cat <<'EOF'
-Wine compatibility runtime is ready.
+This installer is intentionally disabled for Roblox Player.
 
-Next steps:
-- install the Roblox launcher within the Wine prefix
-- test Roblox startup under Wine
-- capture logs and fix runtime failures
+Roblox's Hyperion anti-cheat is incompatible with Wine for Roblox Player.
+Installing Wine, DXVK, VKD3D, or Winetricks does not resolve that block.
+
+No software or Wine prefix was changed.
+
+See:
+  docs/setup.md
+  https://vinegarhq.org/Home/rol_faq.html
 EOF
+
+exit 2

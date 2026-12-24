@@ -1,52 +1,48 @@
-# Setup guide
+# Setup and first checks
 
-## 1. Prepare the Raspberry Pi 5
+## 1. Run the read-only report
 
-Use a 64-bit Raspberry Pi OS environment. Then install the base Linux dependencies:
+From the repository root:
 
-```bash
-chmod +x install/install_pi5_dependencies.sh
-./install/install_pi5_dependencies.sh
-```
+~~~bash
+python3 src/runtime/compat_report.py
+~~~
 
-## 2. Initialize the compatibility stack
+This runs without sudo and does not install software or modify the machine. To save a copy, explicitly choose an output path:
 
-```bash
-chmod +x install/install_wine_stack.sh
-./install/install_wine_stack.sh
-```
+~~~bash
+python3 src/runtime/compat_report.py --output "$HOME/roblox-pi-compat-report.txt"
+~~~
 
-This configures a Wine prefix at:
+The optional diagnostic dependencies are Python 3 and, for Vulkan details, vulkan-tools.
 
-```bash
-$HOME/.roblox-linux-compat
-```
+## 2. Understand the current runtime limits
 
-## 3. Install Roblox inside the Wine prefix
+Do not use the legacy Wine installation flow for Roblox Player. Roblox's Hyperion anti-cheat is incompatible with Wine for Player. Installing DXVK, VKD3D, Winetricks components, or CPU translation does not make that supported.
 
-You need a Roblox installer file or launcher package that can run under Wine.
+Sober is not a current ARM64 option. Its published requirements specify x86-64, and the maintainers state that ARM support stopped being developed in September 2026.
 
-```bash
-chmod +x src/scripts/install_roblox.sh
-./src/scripts/install_roblox.sh /path/to/RobloxInstaller.exe
-```
+## 3. Candidate: Android on separate boot media
 
-## 4. Start Roblox
+KonstaKANG publishes an unofficial Android 17 AOSP image for Raspberry Pi 5:
 
-```bash
-chmod +x src/scripts/start_roblox.sh
-./src/scripts/start_roblox.sh
-```
+https://konstakang.com/devices/rpi5/AOSP17/
 
-## 5. Debug failures
+The published page is dated 8 December 2026, lists hardware-accelerated V3D/OpenGL/Vulkan, and includes USB/NVMe boot instructions. It also documents optional Google Apps installation. The build is for advanced users and contains components under a non-commercial license.
 
-```bash
-chmod +x src/scripts/debug_roblox.sh
-./src/scripts/debug_roblox.sh
-```
+This repository does not distribute or modify that image. Follow the upstream instructions and download only from the upstream page.
 
-## Notes
+**Do not write an image to your current Raspberry Pi OS card or any existing hard-drive partition.** Use media that is definitely spare and backed up. The Android build is a separate OS, not an app inside Debian. The project has not yet proven that Roblox itself will work on it.
 
-- Some Roblox features may not function correctly under compatibility layers.
-- Pi 5 performance can limit gameplay quality.
-- This project is best treated as a compatibility engineering effort rather than a supported Linux native client.
+## 4. Validation checklist
+
+Only after booting the separate Android medium:
+
+- Confirm Android finishes booting and hardware acceleration is active.
+- Confirm the Roblox app is offered for this device and installs from a trusted source.
+- Confirm sign-in and a normal game session work without modifying or bypassing anti-cheat.
+- Test keyboard, mouse, controller, audio, and network.
+- Record CPU temperature, throttling, frame rate, crashes, and memory pressure.
+- Repeat after a reboot to check reliability.
+
+Do not treat a successful boot of Android as proof that Roblox works.

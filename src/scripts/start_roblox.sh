@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
-set -e
 
-export WINEPREFIX="$HOME/.roblox-linux-compat"
-export WINEDLLOVERRIDES="winemenubuilder.exe=d"
-export DXVK_ASYNC=1
-export VKD3D_CONFIG="dxr,dxr11"
+cat <<'EOF'
+Roblox Player cannot currently be launched through this repository's old
+Wine path. Roblox's Hyperion anti-cheat is incompatible with Wine.
 
-ROBLOX_EXE="$HOME/.roblox-linux-compat/drive_c/Program Files/Roblox/RobloxPlayerLauncher.exe"
+This script will not start Wine or attempt to bypass anti-cheat.
+See docs/setup.md for the current Raspberry Pi 5 investigation path.
+EOF
 
-if [ ! -f "$ROBLOX_EXE" ]; then
-  echo "Roblox launcher not found at $ROBLOX_EXE"
-  echo "Install Roblox first or fix your Wine prefix."
-  exit 1
-fi
-
-echo "Launching Roblox through compatibility runtime..."
-wine "$ROBLOX_EXE"
+exit 2

@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-set -e
 
-export WINEPREFIX="$HOME/.roblox-linux-compat"
-export WINEDLLOVERRIDES="winemenubuilder.exe=d"
-export DXVK_ASYNC=1
-export VKD3D_CONFIG="dxr,dxr11"
+cat <<'EOF'
+Roblox Player installation through Wine is not supported.
 
-if [ -z "$1" ]; then
-  echo "Usage: $0 /path/to/RobloxInstaller.exe"
-  exit 1
-fi
+Roblox's Hyperion anti-cheat is incompatible with Wine. This script will not
+run an installer or modify a Wine prefix.
 
-wine "$1"
+See docs/setup.md for the current Raspberry Pi 5 investigation path.
+EOF
+
+exit 2

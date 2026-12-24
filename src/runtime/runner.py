@@ -1,19 +1,17 @@
-import os
-import subprocess
-import sys
-from pathlib import Path
+"""Retired Wine-based Roblox Player runner.
+
+Roblox's Hyperion anti-cheat is incompatible with Wine for Roblox Player.
+This guard intentionally fails closed so callers cannot mistake a successful
+Wine process start for a supported Roblox launch.
+"""
 
 
 class RuntimeRunner:
-    def __init__(self, prefix: Path | None = None):
-        self.prefix = prefix or Path.home() / ".roblox-linux-compat"
+    def __init__(self, prefix=None):
+        self.prefix = prefix
 
-    def launch(self, exe_path: str | None = None):
-        target = exe_path or str(self.prefix / "drive_c" / "Program Files" / "Roblox" / "RobloxPlayerLauncher.exe")
-        env = os.environ.copy()
-        env["WINEPREFIX"] = str(self.prefix)
-        env["DXVK_ASYNC"] = "1"
-        env["VKD3D_CONFIG"] = "dxr,dxr11"
-        env["WINEDLLOVERRIDES"] = "winemenubuilder.exe=d"
-
-        return subprocess.call(["wine", target], env=env)
+    def launch(self, exe_path=None):
+        raise RuntimeError(
+            "Roblox Player is blocked on Wine by Hyperion. "
+            "This legacy runner is disabled; see docs/setup.md."
+        )
