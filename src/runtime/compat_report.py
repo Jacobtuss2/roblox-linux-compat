@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Read-only platform assessment for Roblox/Linux compatibility research."""
+"""Read-only Raspberry Pi / Cordial ARM64 compatibility preflight."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import re
 import shutil
@@ -13,10 +14,10 @@ import sys
 from pathlib import Path
 
 
-VINEGAR_WINE_FAQ = "https://vinegarhq.org/Home/rol_faq.html"
+CORDIAL_REPO = "https://github.com/luohoa97/cordial"
+CORDIAL_MULTIARCH = "https://github.com/luohoa97/cordial/blob/main/docs/multiarch.md"
+CORDIAL_PI5_REPORT = "https://github.com/luohoa97/cordial/issues/123"
 SOBER_INSTALLATION = "https://vinegarhq.org/Sober/Installation.html"
-SOBER_FAQ = "https://vinegarhq.org/Sober/FAQ/"
-ANDROID_PI5 = "https://konstakang.com/devices/rpi5/AOSP17/"
 
 
 def read_text(path: Path) -> str:
@@ -64,6 +65,13 @@ def parse_memory_gib(contents: str) -> float | None:
     return round(int(match.group(1)) / (1024 * 1024), 1)
 
 
+def get_page_size() -> int | None:
+    try:
+        return int(os.sysconf("SC_PAGE_SIZE"))
+    except (ValueError, OSError, AttributeError):
+        return None
+
+
 def probe(command: list[str], timeout: int = 8) -> dict[str, object]:
     try:
         result = subprocess.run(
@@ -93,7 +101,11 @@ def probe(command: list[str], timeout: int = 8) -> dict[str, object]:
 def summarize_vulkan(output: str) -> list[str]:
     selected = []
     for line in output.splitlines():
-        if re.search(r"deviceName|apiVersion|driverName|driverInfo|error|failed", line, re.IGNORECASE):
+        if re.search(
+            r"deviceName|apiVersion|driverName|driverInfo|error|failed",
+            line,
+            re.IGNORECASE,
+        ):
             selected.append(line.strip())
         if len(selected) >= 8:
             break
@@ -102,51 +114,63 @@ def summarize_vulkan(output: str) -> list[str]:
     return [line.strip() for line in output.splitlines()[:5] if line.strip()]
 
 
-def assess_platform(architecture: str, cpu_flags: set[str], model: str) -> dict[str, object]:
-    if architecture != "x86_64":
-        sober_status = "unsupported_architecture"
-        sober_detail = "Sober's published Linux build targets x86-64; ARM support is not currently developed."
-    elif "sse4_1" not in cpu_flags:
-        sober_status = "missing_sse4_1"
-        sober_detail = "The minimum published CPU feature requirement (SSE4.1) was not detected."
-    else:
-        sober_status = "cpu_minimum_met_graphics_unverified"
-        sober_detail = "The CPU architecture and minimum SSE4.1 feature are present; graphics and runtime compatibility still need testing."
-
+def assess_platform(
+    architecture: str,
+    model: str,
+    cordial_installed: bool = False,
+    page_size: int | None = None,
+) -> dict[str, object]:
     is_pi5 = "raspberry pi 5" in model.lower()
-    android_status = "candidate_not_tested" if is_pi5 and architecture == "arm64" else "not_assessed_for_this_device"
 
-    if is_pi5 and architecture == "arm64":
-        overall = "ANDROID_EXTERNAL_BOOT_CANDIDATE_NOT_TESTED"
-    elif architecture == "arm64":
-        overall = "NO_SUPPORTED_ARM64_LINUX_PLAYER_PATH_DETECTED"
-    elif sober_status == "cpu_minimum_met_graphics_unverified":
-        overall = "SOBER_CPU_MINIMUM_MET_GRAPHICS_UNVERIFIED"
+    if architecture == "arm64":
+        cordial_status = "installed" if cordial_installed else "arm64_package_available"
+        if is_pi5:
+            overall = "CORDIAL_ARM64_PI5_COMMUNITY_TESTED"
+        else:
+            overall = "CORDIAL_ARM64_HARDWARE_NOT_CONFIRMED"
+    elif architecture == "x86_64":
+        cordial_status = "x86_64_package_available"
+        overall = "CORDIAL_X86_64_PATH"
     else:
-        overall = "NO_SUPPORTED_PLAYER_PATH_CONFIRMED"
+        cordial_status = "unsupported_architecture"
+        overall = "NO_CORDIAL_PACKAGE_FOR_HOST_ARCHITECTURE"
 
     return {
-        "wine_roblox_player": {
-            "status": "blocked_by_hyperion",
-            "detail": "Roblox Player is not supported through Wine; this project will not attempt an anti-cheat bypass.",
-            "reference": VINEGAR_WINE_FAQ,
+        "cordial": {
+            "status": cordial_status,
+            "detail": (
+                "Cordial provides a native ARM64 Linux runtime for Roblox's Android ARM64 engine. "
+                "A Raspberry Pi 5 user reported that the Debian package signed in and rendered a 3D game. "
+                "This is unofficial community evidence, not a Roblox-supported configuration."
+                if is_pi5 and architecture == "arm64"
+                else "Cordial publishes an ARM64 package. The detected hardware has not been confirmed by this project."
+                if architecture == "arm64"
+                else "Cordial also publishes an x86-64 build; this repository's primary target is Raspberry Pi 5."
+                if architecture == "x86_64"
+                else "Cordial publishes x86-64 and ARM64 packages only."
+            ),
+            "reference": CORDIAL_REPO,
+            "pi5_report": CORDIAL_PI5_REPORT,
         },
         "sober": {
-            "status": sober_status,
-            "detail": sober_detail,
-            "reference": SOBER_INSTALLATION,
-            "arm_status_reference": SOBER_FAQ,
-        },
-        "android_pi5": {
-            "status": android_status,
+            "status": "unsupported_architecture" if architecture == "arm64" else "not_targeted",
             "detail": (
-                "Android 17 has an unofficial Raspberry Pi 5 build with documented hardware graphics and USB/NVMe boot. "
-                "Roblox installation, sign-in, and gameplay on it have not been verified by this project."
-                if android_status == "candidate_not_tested"
-                else "This project has not assessed the Android-on-Pi 5 candidate for the detected device."
+                "Sober's published Linux build does not support ARM processors. Use the ARM64 Cordial package instead."
+                if architecture == "arm64"
+                else "Sober is not the runtime selected by this Raspberry Pi project."
             ),
-            "reference": ANDROID_PI5,
+            "reference": SOBER_INSTALLATION,
         },
+        "wine_roblox_player": {
+            "status": "blocked_by_hyperion",
+            "detail": "The old Wine Player path is retired; this project will not attempt an anti-cheat bypass.",
+        },
+        "page_size_warning": (
+            "16 KiB pages detected. Cordial's ARM64 notes currently describe an unresolved "
+            "engine memory-protection concern on the 16 KiB linker path."
+            if page_size == 16384
+            else None
+        ),
         "overall": overall,
     }
 
@@ -160,6 +184,9 @@ def collect_report(root: Path | str = Path("/")) -> dict[str, object]:
     cpu_flags = parse_cpu_flags(cpu_info)
     kernel = platform.release()
     memory_gib = parse_memory_gib(read_text(root / "proc/meminfo"))
+    page_size = get_page_size()
+    session_type = os.environ.get("XDG_SESSION_TYPE", "unset")
+    wayland_display = os.environ.get("WAYLAND_DISPLAY", "unset")
 
     vulkan_path = shutil.which("vulkaninfo")
     if vulkan_path:
@@ -171,32 +198,32 @@ def collect_report(root: Path | str = Path("/")) -> dict[str, object]:
         vulkan_summary = []
         vulkan_status = "tool_missing"
 
-    wine_path = shutil.which("wine")
-    wine_version = probe([wine_path, "--version"]) if wine_path else {
+    cordial_path = shutil.which("cordial")
+    cordial_version = probe([cordial_path, "--version"]) if cordial_path else {
         "available": False,
         "returncode": None,
-        "output": "Wine not installed",
+        "output": "Cordial not installed",
     }
-
-    flatpak_path = shutil.which("flatpak")
-    sober_arch = probe([flatpak_path, "info", "--show-arch", "org.vinegarhq.Sober"]) if flatpak_path else {
+    dpkg_path = shutil.which("dpkg")
+    dpkg_arch = probe([dpkg_path, "--print-architecture"]) if dpkg_path else {
         "available": False,
         "returncode": None,
-        "output": "Flatpak not installed",
+        "output": "dpkg not installed",
     }
-    sober_installed = sober_arch["returncode"] == 0
 
-    return {
-        "schema_version": 1,
+    report = {
+        "schema_version": 2,
         "system": {
             "model": model,
             "architecture": architecture,
             "machine": platform.machine(),
             "os_name": os_release.get("PRETTY_NAME", os_release.get("NAME", "Unknown")),
+            "os_version": os_release.get("VERSION_ID", "Unknown"),
             "kernel": kernel,
             "memory_gib": memory_gib,
-            "cpu_sse4_1": "sse4_1" in cpu_flags,
-            "cpu_sse4_2": "sse4_2" in cpu_flags,
+            "kernel_page_size_bytes": page_size,
+            "session_type": session_type,
+            "wayland_display": wayland_display,
         },
         "graphics": {
             "vulkan_status": vulkan_status,
@@ -204,17 +231,21 @@ def collect_report(root: Path | str = Path("/")) -> dict[str, object]:
             "vulkan_probe_output": vulkan_probe["output"],
         },
         "tools": {
-            "python": sys.version.split()[0],
-            "wine_installed": bool(wine_path),
-            "wine_version_output": wine_version["output"],
-            "flatpak_installed": bool(flatpak_path),
-            "sober_flatpak_installed": sober_installed,
-            "sober_flatpak_arch_output": sober_arch["output"],
-            "adb_installed": shutil.which("adb") is not None,
+            "cordial_installed": bool(cordial_path),
+            "cordial_path": cordial_path,
+            "cordial_version_output": cordial_version["output"],
+            "dpkg_architecture": dpkg_arch["output"],
+            "vulkaninfo_installed": bool(vulkan_path),
         },
-        "assessment": assess_platform(architecture, cpu_flags, model),
+        "assessment": assess_platform(
+            architecture,
+            model,
+            cordial_installed=bool(cordial_path),
+            page_size=page_size,
+        ),
         "report_is_read_only": True,
     }
+    return report
 
 
 def format_report(report: dict[str, object]) -> str:
@@ -224,45 +255,55 @@ def format_report(report: dict[str, object]) -> str:
     assessment = report["assessment"]
     memory = system["memory_gib"]
     memory_text = f"{memory} GiB" if memory is not None else "unknown"
+    page_size = system["kernel_page_size_bytes"]
+    page_text = f"{page_size} bytes" if page_size else "unknown"
+
     lines = [
-        "Roblox Linux compatibility preflight",
-        "====================================",
+        "Roblox Linux compatibility preflight — Raspberry Pi 5",
+        "=====================================================",
         f"Device: {system['model']}",
         f"Architecture: {system['architecture']} ({system['machine']})",
-        f"OS: {system['os_name']}",
+        f"OS: {system['os_name']} {system['os_version']}",
         f"Kernel: {system['kernel']}",
         f"Memory: {memory_text}",
-        f"CPU SSE4.1 / SSE4.2: {system['cpu_sse4_1']} / {system['cpu_sse4_2']}",
+        f"Kernel page size: {page_text}",
+        f"Desktop session: {system['session_type']}",
+        f"Wayland display: {system['wayland_display']}",
         "",
         "Runtime assessment",
         "-------------------",
-        "Roblox Player through Wine: BLOCKED by Hyperion (not a missing DXVK setting).",
+        f"Cordial: {assessment['cordial']['status']}",
+        f"  {assessment['cordial']['detail']}",
         f"Sober: {assessment['sober']['status']} — {assessment['sober']['detail']}",
-        f"Android on Raspberry Pi 5: {assessment['android_pi5']['status']}",
+        "Wine Roblox Player: retired / blocked; not used.",
         f"Overall: {assessment['overall']}",
         "",
-        "Host diagnostics",
-        "----------------",
-        f"Wine installed: {tools['wine_installed']} ({tools['wine_version_output']})",
-        f"Flatpak installed: {tools['flatpak_installed']}",
-        f"Sober Flatpak installed: {tools['sober_flatpak_installed']} ({tools['sober_flatpak_arch_output']})",
-        f"ADB installed: {tools['adb_installed']}",
+        "Installed tools",
+        "---------------",
+        f"Cordial path: {tools['cordial_path'] or 'not installed'}",
+        f"Cordial version: {tools['cordial_version_output']}",
+        f"Debian package architecture: {tools['dpkg_architecture']}",
+        f"Vulkan info installed: {tools['vulkaninfo_installed']}",
         f"Vulkan probe: {graphics['vulkan_status']}",
     ]
     if graphics["vulkan_summary"]:
         lines.extend(f"  {line}" for line in graphics["vulkan_summary"])
     elif graphics["vulkan_probe_output"]:
         lines.append(f"  {graphics['vulkan_probe_output']}")
+
+    if assessment["page_size_warning"]:
+        lines.extend(["", "UPSTREAM CORDIAL CAVEAT", "----------------------", assessment["page_size_warning"]])
+
     lines.extend([
         "",
-        "No packages were installed, no settings were changed, and Roblox was not launched.",
-        "An Android candidate is not proof that Roblox will install or run on this device.",
+        "Cordial is unofficial and its maintainers warn of account-ban risk.",
+        "This report did not install software, change settings, or launch Roblox.",
     ])
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Read-only Roblox/Linux compatibility report")
+    parser = argparse.ArgumentParser(description="Read-only Raspberry Pi / Cordial compatibility report")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
     parser.add_argument("--output", type=Path, help="save the report to this explicitly chosen path")
     args = parser.parse_args(argv)
