@@ -2,7 +2,7 @@
 
 ## Phase 1 — Native ARM64 runtime selection
 
-<badge>Selected</badge> The project uses Cordial's ARM64 Android-client runtime on Raspberry Pi OS.
+**Selected:** The project uses Cordial's ARM64 Android-client runtime on Raspberry Pi OS.
 
 Cordial loads Roblox's Android ARM64 engine library directly and supplies the Linux-side compatibility layer for Android linker/JNI/framework calls. It does not emulate Android, boot a second OS, run Wine, or translate x86 instructions.
 
